@@ -42,7 +42,10 @@ class AppBanner extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Live MQTT monitoring', style: theme.textTheme.titleMedium),
+                Text(
+                  'Live MQTT monitoring',
+                  style: theme.textTheme.titleMedium,
+                ),
                 const SizedBox(height: 2),
                 Text(
                   'Connect to a broker, watch messages and topics as they '

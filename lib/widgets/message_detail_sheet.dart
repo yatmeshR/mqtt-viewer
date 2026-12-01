@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/mqtt_message.dart';
 import '../models/payload.dart';
 import '../theme/nms_theme.dart';
+import 'code_block.dart';
 import 'format.dart';
 import 'live_chart_sheet.dart';
 import 'nms_widgets.dart';
@@ -119,14 +120,10 @@ class _MessageDetailsState extends State<_MessageDetails> {
             ],
           ),
           const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(NmsSpace.inner),
-            decoration: BoxDecoration(
-              color: context.nms.p.panel2,
-              borderRadius: BorderRadius.circular(NmsRadius.control),
-              border: Border.all(color: context.nms.p.border),
-            ),
-            child: SelectableText(body, style: context.nms.mono),
+          CodeBlock(
+            text: body,
+            selectable: true,
+            maxHeight: MediaQuery.sizeOf(context).height * 0.5,
           ),
         ],
       ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/mqtt_message.dart';
 import '../models/payload.dart';
 import '../theme/nms_theme.dart';
+import 'code_block.dart';
 import 'format.dart';
 import 'nms_widgets.dart';
 
@@ -18,8 +19,9 @@ class MessageTile extends StatelessWidget {
     final nms = context.nms;
     final p = nms.p;
     final payload = message.payload;
-    var body = payload.isBinary ? payload.hex(maxBytes: 48) : payload.pretty;
-    if (body.length > 600) body = '${body.substring(0, 600)}…';
+    // Cap what a list row renders; the detail sheet has the rest.
+    var body = payload.isBinary ? payload.hex(maxBytes: 512) : payload.pretty;
+    if (body.length > 8000) body = '${body.substring(0, 8000)}\n…';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: NmsSpace.grid),
@@ -64,27 +66,17 @@ class MessageTile extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: NmsSpace.grid),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: NmsSpace.grid,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: p.panel2,
-                    borderRadius: BorderRadius.circular(NmsRadius.control),
-                  ),
-                  child: Text(
-                    body,
-                    maxLines: 5,
-                    overflow: TextOverflow.ellipsis,
-                    style: nms.mono.copyWith(
-                      fontSize: 12,
-                      color: payload.isNumeric ? p.accent : p.text,
-                      fontWeight: payload.isNumeric
-                          ? FontWeight.w600
-                          : FontWeight.w400,
-                    ),
+                // No line wrapping: long lines scroll sideways, tall payloads
+                // scroll vertically (each with a scrollbar).
+                CodeBlock(
+                  text: body,
+                  maxHeight: 150,
+                  style: nms.mono.copyWith(
+                    fontSize: 12,
+                    color: payload.isNumeric ? p.accent : p.text,
+                    fontWeight: payload.isNumeric
+                        ? FontWeight.w600
+                        : FontWeight.w400,
                   ),
                 ),
                 const SizedBox(height: NmsSpace.tag),
