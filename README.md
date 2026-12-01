@@ -4,6 +4,19 @@ A Flutter app that connects to an MQTT broker and shows what is happening on it,
 
 <p align="center"><img src="assets/logo/logo.png" width="96" alt="MQTT Viewer logo"></p>
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/01-connect.jpg" width="19%" alt="Connection screen">
+  <img src="docs/screenshots/02-messages.jpg" width="19%" alt="Live message list">
+  <img src="docs/screenshots/03-topics.jpg" width="19%" alt="Topic tree filtered by search">
+  <img src="docs/screenshots/04-chart.jpg" width="19%" alt="Live chart of a numeric topic">
+  <img src="docs/screenshots/05-dark.jpg" width="19%" alt="Dark theme with JSON, text and hex payloads">
+</p>
+
+<p align="center"><sub>Connect · live messages · topic tree with search · numeric chart · dark theme (JSON, text and hex payloads).
+Captured from the web build with sample data.</sub></p>
+
 ## Features
 
 **Connect**
