@@ -4,11 +4,11 @@ import 'package:mqtt_viewer/app.dart';
 import 'package:mqtt_viewer/models/connection_profile.dart';
 import 'package:mqtt_viewer/models/link_status.dart';
 import 'package:mqtt_viewer/models/mqtt_message.dart';
-import 'package:mqtt_viewer/providers/connection_controller.dart';
-import 'package:mqtt_viewer/providers/messages_controller.dart';
 import 'package:mqtt_viewer/providers/profiles_controller.dart';
+import 'package:mqtt_viewer/providers/sessions_controller.dart';
 import 'package:mqtt_viewer/providers/settings_controller.dart';
 import 'package:mqtt_viewer/services/connection_error.dart';
+import 'package:mqtt_viewer/widgets/session_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -18,8 +18,9 @@ import 'fakes.dart';
 void main() {
   late FakeMqttService service;
   late InMemoryProfileRepository repository;
-  late MessagesController messages;
-  late ConnectionController connection;
+  late SessionsController sessions;
+  // Every client the app created: the first is [service], later ones are new.
+  late List<FakeMqttService> created;
   late ProfilesController profiles;
   late SettingsController settings;
 
@@ -37,11 +38,15 @@ void main() {
 
     // Built here, not in setUp: stream subscriptions and timers must be
     // created inside the test's fake-async zone for pump() to drive them.
-    messages = MessagesController(
-      service.messages,
-      flushInterval: const Duration(milliseconds: 10),
+    created = [];
+    sessions = SessionsController(
+      serviceFactory: () {
+        final s = created.isEmpty ? service : FakeMqttService();
+        created.add(s);
+        return s;
+      },
+      messagesFlushInterval: const Duration(milliseconds: 10),
     );
-    connection = ConnectionController(service, onSessionStart: messages.reset);
     profiles = ProfilesController(repository);
     settings = SettingsController(preferences: SharedPreferencesAsync());
     await profiles.load();
@@ -50,8 +55,7 @@ void main() {
         webFonts: false,
         settings: settings,
         profiles: profiles,
-        connection: connection,
-        messages: messages,
+        sessions: sessions,
       ),
     );
   }
@@ -432,6 +436,87 @@ void main() {
     expect(repository.profiles, isEmpty);
     expect(repository.passwords, isEmpty);
     expect(find.text('Sample'), findsNothing);
+  });
+
+  Finder chip(String name) =>
+      find.descendant(of: find.byType(SessionBar), matching: find.text(name));
+
+  testWidgets('several connections stay open and can be switched', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await fillHostAndConnect(tester); // broker.test
+    service.emit(MqttMessageRecord.text('from/first', 'one'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('from/first'), findsOneWidget);
+
+    // Back to the form with "+", then add a second broker.
+    await tester.tap(find.byTooltip('Add connection'));
+    await tester.pumpAndSettle();
+    expect(find.text('OPEN CONNECTIONS · 1 OF 5'), findsOneWidget);
+
+    await tester.enterText(field('Host'), 'second.test');
+    await tester.tap(find.text('Connect'));
+    await tester.pumpAndSettle();
+
+    expect(created, hasLength(2), reason: 'a separate client per connection');
+    expect(chip('broker.test:1883'), findsOneWidget);
+    expect(chip('second.test:1883'), findsOneWidget);
+    expect(created[0].status, LinkStatus.connected);
+    expect(created[1].status, LinkStatus.connected);
+
+    // The new connection is shown; the first one's messages are not.
+    created[1].emit(MqttMessageRecord.text('from/second', 'two'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('from/second'), findsOneWidget);
+    expect(find.text('from/first'), findsNothing);
+
+    // Switch back: the first connection's own log is there.
+    await tester.tap(chip('broker.test:1883'));
+    await tester.pumpAndSettle();
+    expect(find.text('from/first'), findsOneWidget);
+    expect(find.text('from/second'), findsNothing);
+
+    // Closing one leaves the other connected.
+    await tester.tap(find.byTooltip('Disconnect second.test:1883'));
+    await tester.pumpAndSettle();
+    expect(chip('second.test:1883'), findsNothing);
+    expect(created[1].status, LinkStatus.disconnected);
+    expect(created[0].status, LinkStatus.connected);
+    expect(find.text('from/first'), findsOneWidget);
+  });
+
+  testWidgets('open connections are listed on the form and can be reopened', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await fillHostAndConnect(tester);
+
+    await tester.tap(find.byTooltip('Add connection'));
+    await tester.pumpAndSettle();
+    expect(find.text('Messages'), findsNothing, reason: 'on the form');
+    expect(find.byTooltip('Disconnect broker.test:1883'), findsOneWidget);
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Messages'), findsOneWidget, reason: 'viewer again');
+    expect(created[0].status, LinkStatus.connected, reason: 'never dropped');
+  });
+
+  testWidgets('disconnecting the last connection returns to the form', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await fillHostAndConnect(tester);
+
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Disconnect this connection'));
+    await tester.pumpAndSettle();
+
+    expect(created.single.status, LinkStatus.disconnected);
+    expect(find.text('Messages'), findsNothing);
+    expect(find.text('Connect'), findsOneWidget);
   });
 
   testWidgets('theme button cycles system -> light -> dark', (tester) async {

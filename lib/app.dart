@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'providers/connection_controller.dart';
-import 'providers/messages_controller.dart';
 import 'providers/profiles_controller.dart';
+import 'providers/sessions_controller.dart';
 import 'providers/settings_controller.dart';
 import 'screens/connection_screen.dart';
 import 'theme/nms_theme.dart';
@@ -15,15 +14,13 @@ class MqttViewerApp extends StatelessWidget {
     super.key,
     required this.settings,
     required this.profiles,
-    required this.connection,
-    required this.messages,
+    required this.sessions,
     this.webFonts = true,
   });
 
   final SettingsController settings;
   final ProfilesController profiles;
-  final ConnectionController connection;
-  final MessagesController messages;
+  final SessionsController sessions;
 
   /// Set false in tests: fonts are fetched over the network on first use.
   final bool webFonts;
@@ -34,8 +31,7 @@ class MqttViewerApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider<SettingsController>.value(value: settings),
         ChangeNotifierProvider<ProfilesController>.value(value: profiles),
-        ChangeNotifierProvider<ConnectionController>.value(value: connection),
-        ChangeNotifierProvider<MessagesController>.value(value: messages),
+        ChangeNotifierProvider<SessionsController>.value(value: sessions),
       ],
       child: Consumer<SettingsController>(
         builder: (context, settings, _) => MaterialApp(

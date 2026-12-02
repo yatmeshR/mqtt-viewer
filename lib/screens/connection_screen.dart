@@ -4,14 +4,15 @@ import 'package:provider/provider.dart';
 
 import '../models/connection_profile.dart';
 import '../models/topic_utils.dart';
-import '../providers/connection_controller.dart';
 import '../providers/profiles_controller.dart';
+import '../providers/sessions_controller.dart';
 import '../providers/settings_controller.dart';
 import '../services/connection_error.dart';
 import '../services/profile_repository.dart';
 import '../theme/nms_theme.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/nms_widgets.dart';
+import '../widgets/status_chip.dart';
 import 'viewer_screen.dart';
 
 /// Broker details, saved profiles and the Connect button.
@@ -44,6 +45,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   bool _allowUntrusted = false;
   bool _showPassword = false;
   bool _showDetails = false;
+  bool _connecting = false;
   String? _selectedId;
   ConnectException? _error;
 
@@ -167,25 +169,31 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
   Future<void> _connect() async {
     if (!_formKey.currentState!.validate()) return;
-    final connection = context.read<ConnectionController>();
-    if (connection.isConnecting) return;
+    if (_connecting) return;
+    final sessions = context.read<SessionsController>();
     FocusScope.of(context).unfocus();
     setState(() {
       _error = null;
       _showDetails = false;
+      _connecting = true;
     });
 
-    final profile = _buildProfile();
-    final failure = await connection.connect(profile, password: _password.text);
+    // Adds a connection; the ones already open stay connected.
+    final failure = await sessions.open(
+      _buildProfile(),
+      password: _password.text,
+    );
     if (!mounted) return;
-    if (failure != null) {
-      setState(() => _error = failure);
-      return;
-    }
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const ViewerScreen()));
+    setState(() {
+      _connecting = false;
+      _error = failure;
+    });
+    if (failure == null) _openViewer();
   }
+
+  void _openViewer() => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const ViewerScreen()));
 
   Future<void> _delete(ConnectionProfile p) async {
     final profiles = context.read<ProfilesController>();
@@ -219,9 +227,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   Widget build(BuildContext context) {
     final nms = context.nms;
     final theme = Theme.of(context);
-    final connecting = context.select<ConnectionController, bool>(
-      (c) => c.isConnecting,
-    );
+    final connecting = _connecting;
+    final sessions = context.watch<SessionsController>();
     final profiles = context.watch<ProfilesController>().profiles;
     final settings = context.watch<SettingsController>();
 
@@ -278,6 +285,26 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               children: [
                 const AppBanner(),
                 const SizedBox(height: NmsSpace.stack),
+                if (!sessions.isEmpty) ...[
+                  Overline(
+                    'Open connections · ${sessions.sessions.length}'
+                    ' of ${sessions.maxSessions}',
+                  ),
+                  const SizedBox(height: NmsSpace.tag),
+                  for (final s in sessions.sessions)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: NmsSpace.tag),
+                      child: _OpenConnectionTile(
+                        session: s,
+                        onOpen: () {
+                          sessions.select(s.id);
+                          _openViewer();
+                        },
+                        onClose: () => sessions.close(s.id),
+                      ),
+                    ),
+                  const SizedBox(height: NmsSpace.inner),
+                ],
                 if (profiles.isNotEmpty) ...[
                   Row(
                     children: [
@@ -704,6 +731,74 @@ class _ProfileChipState extends State<_ProfileChip> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A connection that is currently open: status dot, name, host, open/close.
+class _OpenConnectionTile extends StatelessWidget {
+  const _OpenConnectionTile({
+    required this.session,
+    required this.onOpen,
+    required this.onClose,
+  });
+
+  final MqttSession session;
+  final VoidCallback onOpen;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final nms = context.nms;
+    final profile = session.profile;
+    final status = session.connection.status;
+    return NmsCard(
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(NmsRadius.card),
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(NmsSpace.inner, 6, 4, 6),
+          child: Row(
+            children: [
+              StatusChip(status),
+              const SizedBox(width: NmsSpace.grid),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      session.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: nms.mono.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (profile != null)
+                      Text(
+                        '${profile.host}:${profile.port}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: nms.mono.copyWith(
+                          fontSize: 11,
+                          color: nms.p.muted,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              TextButton(onPressed: onOpen, child: const Text('Open')),
+              IconButton(
+                tooltip: 'Disconnect ${session.name}',
+                icon: Icon(Icons.link_off, size: 18, color: nms.p.muted),
+                onPressed: onClose,
+              ),
+            ],
           ),
         ),
       ),

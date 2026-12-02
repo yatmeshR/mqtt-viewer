@@ -1,22 +1,17 @@
 import 'package:flutter/material.dart';
 
 import 'app.dart';
-import 'providers/connection_controller.dart';
-import 'providers/messages_controller.dart';
 import 'providers/profiles_controller.dart';
+import 'providers/sessions_controller.dart';
 import 'providers/settings_controller.dart';
-import 'services/mqtt_service.dart';
 import 'services/profile_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final service = MqttClientService();
-  final messages = MessagesController(service.messages);
-  final connection = ConnectionController(
-    service,
-    onSessionStart: messages.reset, // a new connection starts a clean log
-  );
+  // Every connection is its own session; the controller creates their
+  // clients on demand.
+  final sessions = SessionsController();
   final profiles = ProfilesController(SecureProfileRepository());
   final settings = SettingsController();
 
@@ -24,11 +19,6 @@ Future<void> main() async {
   await Future.wait([settings.load(), profiles.load()]);
 
   runApp(
-    MqttViewerApp(
-      settings: settings,
-      profiles: profiles,
-      connection: connection,
-      messages: messages,
-    ),
+    MqttViewerApp(settings: settings, profiles: profiles, sessions: sessions),
   );
 }

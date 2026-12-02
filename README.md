@@ -28,6 +28,7 @@ Captured from the web build with sample data.</sub></p>
 - The password is never logged, never written to preferences, and never included in error text.
 
 **Watch**
+- **Several brokers at once.** Each connection is its own session (its own client, message log, topic tree, subscriptions, pause and filter state). A switcher under the title bar shows every open connection with a status dot; tap "+" to add another, or the "x" on a chip to disconnect just that one. Up to 5 can be open at once. If a second connection reuses a client ID, the app gives it a fresh one so the two do not kick each other off the broker.
 - Connection status (connected, reconnecting, disconnected) with automatic reconnect and resubscribe.
 - Live message list, newest first, capped at the last 1000: topic, payload, QoS, retained flag, timestamp.
 - Topic tree showing the latest value of every topic, updating live.
@@ -108,7 +109,8 @@ lib/
   models/       ConnectionProfile, payload decoding, message record, topic tree, topic validation
   services/     mqtt_service.dart (client wrapper), connection_error.dart, profile_repository.dart,
                 platform client factories (dart:io on native, WebSocket on web)
-  providers/    ConnectionController, MessagesController, ProfilesController, SettingsController
+  providers/    SessionsController (the open connections), ConnectionController and MessagesController
+                (one pair per session), ProfilesController, SettingsController
   screens/      connection_screen.dart, viewer_screen.dart
   widgets/      message tile, topic tree view, chart and detail sheets, publish tab, shared UI
   theme/        design tokens and ThemeData

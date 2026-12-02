@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/mqtt_message.dart';
 import '../models/payload.dart';
+import '../providers/messages_controller.dart';
 import '../theme/nms_theme.dart';
 import 'code_block.dart';
 import 'format.dart';
@@ -9,20 +11,30 @@ import 'live_chart_sheet.dart';
 import 'nms_widgets.dart';
 
 /// Bottom sheet with the full payload: formatted (pretty JSON / text) or hex.
-Future<void> showMessageDetails(BuildContext context, MqttMessageRecord m) {
+Future<void> showMessageDetails(BuildContext context, MqttMessageRecord m) =>
+    openMessageDetails(context, context.read<MessagesController>(), m);
+
+/// Same, with the session's [messages] passed explicitly (see
+/// `openLiveChart`).
+Future<void> openMessageDetails(
+  BuildContext context,
+  MessagesController messages,
+  MqttMessageRecord m,
+) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 760),
-    builder: (_) => _MessageDetails(message: m),
+    builder: (_) => _MessageDetails(message: m, messages: messages),
   );
 }
 
 class _MessageDetails extends StatefulWidget {
-  const _MessageDetails({required this.message});
+  const _MessageDetails({required this.message, required this.messages});
 
   final MqttMessageRecord message;
+  final MessagesController messages;
 
   @override
   State<_MessageDetails> createState() => _MessageDetailsState();
@@ -114,7 +126,7 @@ class _MessageDetailsState extends State<_MessageDetails> {
                   onPressed: () {
                     final navigator = Navigator.of(context);
                     navigator.pop();
-                    showLiveChart(navigator.context, m.topic);
+                    openLiveChart(navigator.context, widget.messages, m.topic);
                   },
                 ),
             ],

@@ -12,9 +12,16 @@ import 'message_detail_sheet.dart';
 
 /// Opens a small live line chart for a numeric topic. The chart updates as new
 /// values arrive.
-Future<void> showLiveChart(BuildContext context, String topic) {
-  // Capture the controller now: the sheet lives in its own route subtree.
-  final messages = context.read<MessagesController>();
+Future<void> showLiveChart(BuildContext context, String topic) =>
+    openLiveChart(context, context.read<MessagesController>(), topic);
+
+/// Same, with the session's [messages] passed explicitly. The sheet lives in
+/// its own route subtree, so it cannot look the controller up from the screen.
+Future<void> openLiveChart(
+  BuildContext context,
+  MessagesController messages,
+  String topic,
+) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -104,7 +111,11 @@ class LiveChartSheet extends StatelessWidget {
                       final navigator = Navigator.of(context);
                       final message = node!.latest!;
                       navigator.pop();
-                      showMessageDetails(navigator.context, message);
+                      openMessageDetails(
+                        navigator.context,
+                        controller,
+                        message,
+                      );
                     },
                   ),
               ],
